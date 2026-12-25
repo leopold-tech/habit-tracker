@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Manage Habits — Folio Habit Journal</title>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem("folio_habit_journal_v1");
+          if (raw) {
+            var s = JSON.parse(raw).settings || {};
+            if (s.theme)
+              document.documentElement.setAttribute("data-theme", s.theme);
+            if (s.uiScale)
+              document.documentElement.style.setProperty(
+                "--ui-scale",
+                s.uiScale,
+              );
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="css/theme.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <style>
+      .filter-strip {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.25rem;
+        align-items: center;
+      }
+      .manage-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .manage-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.15rem;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-left: 4px solid var(--habit-color, var(--accent-primary));
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-card);
+        flex-wrap: wrap;
+      }
+      .manage-item.is-archived {
+        opacity: 0.65;
+        background: var(--bg-elevated);
+      }
+      .weekday-picker {
+        display: flex;
+        gap: 0.35rem;
+        flex-wrap: wrap;
+      }
+      .weekday-picker label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.3rem 0.55rem;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        background: var(--bg-page);
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .swatch-row {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+      }
+      .swatch-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 2px solid transparent;
+      }
+      .swatch-btn.selected {
+        border-color: var(--ink-primary);
+        transform: scale(1.1);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="app-header" id="app-header"></header>
+
+    <main class="container">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Habit Index</h1>
+          <p class="page-subtitle">
+            Define schedules, targets, colors, and order across your journal.
+          </p>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-new-habit">
+          + New Habit
+        </button>
+      </div>
+
+      <div class="filter-strip">
+        <select
+          class="select"
+          id="filter-category"
+          style="max-width: 180px"
+          aria-label="Filter by category"
+        >
+          <option value="ALL">All Categories</option>
+          <option value="Health">Health</option>
+          <option value="Study">Study</option>
+          <option value="Work">Work</option>
+          <option value="Personal">Personal</option>
+        </select>
+        <select
+          class="select"
+          id="filter-frequency"
+          style="max-width: 210px"
+          aria-label="Filter by schedule"
+        >
+          <option value="ALL">All Schedules</option>
+          <option value="daily">Daily</option>
+          <option value="weekdays">Specific Weekdays</option>
+          <option value="times_per_week">X Times / Week</option>
+        </select>
+        <select
+          class="select"
+          id="filter-status"
+          style="max-width: 170px"
+          aria-label="Filter by status"
+        >
+          <option value="active">Active Habits</option>
+          <option value="archived">Paused / Archived</option>
+          <option value="all">All Habits</option>
+        </select>
+      </div>
+
+      <section
+        class="manage-list"
+        id="manage-habit-list"
+        aria-label="Configured Habits"
+      ></section>
+    </main>
+
+    <!-- Create / Edit Habit Modal -->
+    <div
+      class="modal-backdrop"
+      id="habit-editor-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="editor-title"
+    >
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2 class="card-title" id="editor-title">Configure Habit</h2>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            id="btn-close-editor"
+          >
+            ✕
+          </button>
+        </div>
+        <form id="habit-editor-form">
+          <input type="hidden" id="ed-id" />
+          <div class="form-row">
+            <div class="field" style="flex: 3">
+              <label for="ed-title">Habit Title</label>
+              <input
+                class="input"
+                id="ed-title"
+                required
+                placeholder="e.g., Practice Sanskrit declensions"
+              />
+            </div>
+            <div class="field" style="max-width: 90px">
+              <label for="ed-icon">Icon</label>
+              <input class="input" id="ed-icon" value="✒️" maxlength="4" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="ed-category">Category</label>
+              <select class="select" id="ed-category">
+                <option value="Health">Health</option>
+                <option value="Study">Study</option>
+                <option value="Work">Work</option>
+                <option value="Personal">Personal</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Ink Accent</label>
+              <div class="swatch-row" id="swatch-row">
+                <button
+                  type="button"
+                  class="swatch-btn selected"
+                  data-color="#2f5d50"
+                  style="background: #2f5d50"
+                  aria-label="Sage"
+                ></button>
+                <button
+                  type="button"
+                  class="swatch-btn"
+                  data-color="#4a6670"
+                  style="background: #4a6670"
+                  aria-label="Slate"
+                ></button>
+                <button
+                  type="button"
+                  class="swatch-btn"
+                  data-color="#b58428"
+                  style="background: #b58428"
+                  aria-label="Ochre"
+                ></button>
+                <button
+                  type="button"
+                  class="swatch-btn"
+                  data-color="#b85d43"
+                  style="background: #b85d43"
+                  aria-label="Terracotta"
+                ></button>
+                <button
+                  type="button"
+                  class="swatch-btn"
+                  data-color="#6e4e68"
+                  style="background: #6e4e68"
+                  aria-label="Plum"
+                ></button>
+              </div>
+              <input type="hidden" id="ed-color" value="#2f5d50" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="ed-type">Tracking Type</label>
+            <select class="select" id="ed-type">
+              <option value="binary">Binary (Done / Not Done)</option>
+              <option value="quantitative">
+                Quantitative (Numeric Target)
+              </option>
+              <option value="negative">Avoid / Negative Habit</option>
+            </select>
+          </div>
+
+          <div class="form-row" id="ed-quant-group" style="display: none">
+            <div class="field">
+              <label for="ed-target">Target Value</label>
+              <input
+                class="input"
+                type="number"
+                id="ed-target"
+                min="1"
+                value="10"
+              />
+            </div>
+            <div class="field">
+              <label for="ed-unit">Unit Label</label>
+              <input class="input" id="ed-unit" placeholder="mins, pages, km" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="ed-freq-mode">Schedule Cadence</label>
+            <select class="select" id="ed-freq-mode">
+              <option value="daily">Daily</option>
+              <option value="weekdays">Specific Days of the Week</option>
+              <option value="times_per_week">X Times Per Week</option>
+            </select>
+          </div>
+
+          <div class="field" id="ed-weekdays-group" style="display: none">
+            <label>Active Days</label>
+            <div class="weekday-picker">
+              <label
+                ><input type="checkbox" name="ed-day" value="1" checked />
+                Mon</label
+              >
+              <label
+                ><input type="checkbox" name="ed-day" value="2" checked />
+                Tue</label
+              >
+              <label
+                ><input type="checkbox" name="ed-day" value="3" checked />
+                Wed</label
+              >
+              <label
+                ><input type="checkbox" name="ed-day" value="4" checked />
+                Thu</label
+              >
+              <label
+                ><input type="checkbox" name="ed-day" value="5" checked />
+                Fri</label
+              >
+              <label
+                ><input type="checkbox" name="ed-day" value="6" /> Sat</label
+              >
+              <label
+                ><input type="checkbox" name="ed-day" value="0" /> Sun</label
+              >
+            </div>
+          </div>
+
+          <div class="field" id="ed-times-group" style="display: none">
+            <label for="ed-times">Target Completions Per Week</label>
+            <input
+              class="input"
+              type="number"
+              id="ed-times"
+              min="1"
+              max="7"
+              value="3"
+            />
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn" id="btn-cancel-editor">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary">Save Habit</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script type="module" src="js/habits.js"></script>
+  </body>
+</html>

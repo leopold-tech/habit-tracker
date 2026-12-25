@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Today — Folio Habit Journal</title>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem("folio_habit_journal_v1");
+          if (raw) {
+            var s = JSON.parse(raw).settings || {};
+            if (s.theme)
+              document.documentElement.setAttribute("data-theme", s.theme);
+            if (s.uiScale)
+              document.documentElement.style.setProperty(
+                "--ui-scale",
+                s.uiScale,
+              );
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="css/theme.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <style>
+      .hero-grid {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr;
+        gap: 1.15rem;
+        margin-bottom: 1.5rem;
+      }
+      @media (max-width: 760px) {
+        .hero-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .ring-card {
+        display: flex;
+        align-items: center;
+        gap: 1.35rem;
+      }
+      .ring-wrap {
+        position: relative;
+        width: 92px;
+        height: 92px;
+        flex-shrink: 0;
+      }
+      .ring-wrap svg {
+        transform: rotate(-90deg);
+        width: 92px;
+        height: 92px;
+      }
+      .ring-bg {
+        fill: none;
+        stroke: var(--border-hairline);
+        stroke-width: 8;
+      }
+      .ring-fg {
+        fill: none;
+        stroke: var(--accent-primary);
+        stroke-width: 8;
+        stroke-linecap: round;
+        transition: stroke-dashoffset 360ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .ring-label {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-serif);
+        font-size: 1.25rem;
+        font-weight: 700;
+      }
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+        flex-wrap: wrap;
+      }
+      .habit-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .habit-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.95rem 1.15rem;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-left: 4px solid var(--habit-color, var(--accent-primary));
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-card);
+        transition:
+          background-color var(--transition-fast),
+          opacity var(--transition-fast),
+          transform var(--transition-fast);
+      }
+      .habit-row.is-done {
+        background-color: var(--bg-elevated);
+        opacity: 0.86;
+      }
+      .habit-row.is-done .habit-title {
+        text-decoration: line-through;
+        color: var(--ink-secondary);
+      }
+      .habit-main {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.85rem;
+        flex: 1;
+        min-width: 0;
+      }
+      .check-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 2px solid var(--border-strong);
+        background: var(--bg-page);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        font-weight: 700;
+        flex-shrink: 0;
+        margin-top: 2px;
+        transition:
+          background-color var(--transition-fast),
+          border-color var(--transition-fast),
+          transform var(--transition-fast);
+      }
+      .check-btn:hover {
+        border-color: var(--accent-primary);
+      }
+      .check-btn.checked {
+        background-color: var(--accent-primary);
+        border-color: var(--accent-primary);
+        color: #fdfbf7;
+      }
+      .check-btn.avoid-checked {
+        background-color: var(--accent-primary);
+        border-color: var(--accent-primary);
+        color: #fdfbf7;
+      }
+      .check-btn.slipped {
+        background-color: var(--accent-terracotta-soft);
+        border-color: var(--accent-terracotta);
+        color: var(--accent-terracotta);
+      }
+      .check-btn.rest {
+        background-color: var(--accent-slate-soft);
+        border-color: var(--accent-slate);
+        color: var(--accent-slate);
+      }
+      .habit-title {
+        font-weight: 600;
+        font-size: 1.02rem;
+        margin: 0 0 0.25rem;
+      }
+      .habit-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        flex-wrap: wrap;
+        font-size: 0.82rem;
+        color: var(--ink-secondary);
+      }
+      .habit-note-preview {
+        margin-top: 0.4rem;
+        font-size: 0.85rem;
+        font-style: italic;
+        color: var(--ink-secondary);
+        padding-left: 0.55rem;
+        border-left: 2px solid var(--border-strong);
+      }
+      .habit-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-shrink: 0;
+      }
+      .stepper {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        background: var(--bg-page);
+        overflow: hidden;
+      }
+      .stepper button {
+        border: none;
+        background: transparent;
+        padding: 0.3rem 0.6rem;
+        font-weight: 700;
+      }
+      .stepper button:hover {
+        background: var(--bg-elevated);
+      }
+      .stepper span {
+        padding: 0 0.55rem;
+        font-size: 0.86rem;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="app-header" id="app-header"></header>
+
+    <main class="container">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title" id="today-heading">Today’s Ledger</h1>
+          <p class="page-subtitle" id="today-date-label"></p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center">
+          <button type="button" class="btn btn-primary" id="btn-quick-add">
+            + Quick Habit <span class="kbd">N</span>
+          </button>
+        </div>
+      </div>
+
+      <section class="hero-grid" aria-label="Daily Progress Summary">
+        <div class="card ring-card">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="ring-bg" cx="50" cy="50" r="42"></circle>
+              <circle
+                class="ring-fg"
+                id="progress-ring"
+                cx="50"
+                cy="50"
+                r="42"
+                stroke-dasharray="263.89"
+                stroke-dashoffset="263.89"
+              ></circle>
+            </svg>
+            <div class="ring-label tabular" id="progress-percent">0%</div>
+          </div>
+          <div>
+            <h2 class="card-title" id="progress-headline">Daily Completion</h2>
+            <p class="page-subtitle" id="progress-subtext">
+              0 of 0 scheduled habits complete
+            </p>
+          </div>
+        </div>
+
+        <div
+          class="card"
+          style="display: flex; flex-direction: column; justify-content: center"
+        >
+          <div class="card-header" style="margin-bottom: 0.4rem">
+            <h2 class="card-title">Active Streaks</h2>
+            <span class="pill pill-ochre tabular" id="top-streak-badge"
+              >Best: 0d</span
+            >
+          </div>
+          <p class="page-subtitle" id="streak-summary-text">
+            Consistent daily entries build unbroken momentum.
+          </p>
+        </div>
+      </section>
+
+      <div class="toolbar">
+        <div
+          style="display: flex; gap: 0.45rem; flex-wrap: wrap"
+          id="category-filter-bar"
+        >
+          <button type="button" class="btn btn-sm btn-primary" data-cat="ALL">
+            All
+          </button>
+          <button type="button" class="btn btn-sm" data-cat="Health">
+            Health
+          </button>
+          <button type="button" class="btn btn-sm" data-cat="Study">
+            Study
+          </button>
+          <button type="button" class="btn btn-sm" data-cat="Work">Work</button>
+          <button type="button" class="btn btn-sm" data-cat="Personal">
+            Personal
+          </button>
+        </div>
+        <label
+          style="
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            font-size: 0.88rem;
+            color: var(--ink-secondary);
+            cursor: pointer;
+          "
+        >
+          <input type="checkbox" id="toggle-focus-mode" />
+          Focus Mode (hide completed)
+        </label>
+      </div>
+
+      <section
+        class="habit-list"
+        id="today-habit-list"
+        aria-label="Today's Habits"
+      ></section>
+    </main>
+
+    <!-- Quick Add Habit Modal -->
+    <div
+      class="modal-backdrop"
+      id="quick-add-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quick-add-title"
+    >
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2 class="card-title" id="quick-add-title">New Habit Entry</h2>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            data-close-modal="quick-add-modal"
+          >
+            ✕
+          </button>
+        </div>
+        <form id="quick-add-form">
+          <div class="form-row">
+            <div class="field" style="flex: 3">
+              <label for="qa-title">Habit Name</label>
+              <input
+                class="input"
+                id="qa-title"
+                name="title"
+                required
+                placeholder="e.g., Morning mobility or Review notes"
+              />
+            </div>
+            <div class="field" style="max-width: 90px">
+              <label for="qa-icon">Icon</label>
+              <input
+                class="input"
+                id="qa-icon"
+                name="icon"
+                value="✒️"
+                maxlength="4"
+              />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="qa-category">Category</label>
+              <select class="select" id="qa-category" name="category">
+                <option value="Health">Health</option>
+                <option value="Study">Study</option>
+                <option value="Work">Work</option>
+                <option value="Personal">Personal</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="qa-type">Habit Type</label>
+              <select class="select" id="qa-type" name="type">
+                <option value="binary">Binary (Done / Not Done)</option>
+                <option value="quantitative">
+                  Quantitative (Target Count)
+                </option>
+                <option value="negative">Avoid / Negative (Resist)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row" id="qa-quant-row" style="display: none">
+            <div class="field">
+              <label for="qa-target">Daily Target</label>
+              <input
+                class="input"
+                type="number"
+                id="qa-target"
+                name="target"
+                min="1"
+                value="5"
+              />
+            </div>
+            <div class="field">
+              <label for="qa-unit">Unit</label>
+              <input
+                class="input"
+                id="qa-unit"
+                name="unit"
+                placeholder="pages, mins, glasses"
+              />
+            </div>
+          </div>
+          <div class="field">
+            <label for="qa-freq">Schedule</label>
+            <select class="select" id="qa-freq" name="freqMode">
+              <option value="daily">Every Day</option>
+              <option value="times_per_week">
+                X Times Per Week (Flexible)
+              </option>
+            </select>
+          </div>
+          <div class="field" id="qa-weekly-row" style="display: none">
+            <label for="qa-times">Times Per Week</label>
+            <input
+              class="input"
+              type="number"
+              id="qa-times"
+              name="timesPerWeek"
+              min="1"
+              max="7"
+              value="4"
+            />
+          </div>
+          <div class="modal-footer">
+            <button
+              type="button"
+              class="btn"
+              data-close-modal="quick-add-modal"
+            >
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary">Add to Ledger</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Daily Micro-Journal Note Modal -->
+    <div
+      class="modal-backdrop"
+      id="note-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="note-modal-title"
+    >
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2 class="card-title" id="note-modal-title">Daily Margin Note</h2>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            data-close-modal="note-modal"
+          >
+            ✕
+          </button>
+        </div>
+        <form id="note-form">
+          <input type="hidden" id="note-habit-id" />
+          <div class="field">
+            <label for="note-status">Entry Status for Today</label>
+            <select class="select" id="note-status">
+              <option value="completed">Completed / Kept</option>
+              <option value="rest">Rest / Grace Day (Protects Streak)</option>
+              <option value="slipped">Missed / Slipped</option>
+              <option value="none">Unlogged</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="note-text">1-Line Micro-Journal Note</label>
+            <input
+              class="input"
+              id="note-text"
+              maxlength="140"
+              placeholder="e.g., Energy low today, kept it light."
+            />
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn" data-close-modal="note-modal">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary">Save Entry</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script type="module" src="js/dashboard.js"></script>
+  </body>
+</html>
